@@ -1,0 +1,62 @@
+name: Drupal Code Verifier
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  verify:
+    name: PHPCS / PHPStan / PHP Lint
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          tools: composer:v2, cs2pr
+          coverage: none
+
+      - name: Cache Composer
+        uses: actions/cache@v4
+        with:
+          path: ~/.composer/cache
+          key: composer-${{ runner.os }}-${{ hashFiles('**/composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-
+
+      - name: Install dev tooling
+        run: |
+          composer init --no-interaction --name="local/verifier" --stability=dev
+          composer config --no-plugins allow-plugins.dealerdirect/phpcodesniffer-composer-installer true
+          composer require --dev --no-interaction --no-progress \
+            squizlabs/php_codesniffer:^3.10 \
+            drupal/coder:^8.3 \
+            phpstan/phpstan:^1.11 \
+            mglaman/phpstan-drupal:^1.2
+
+      - name: PHP Lint
+        run: |
+          set -e
+          FILES=$(find web/modules/custom web/themes/custom \
+            -type f \( -name '*.php' -o -name '*.module' -o -name '*.inc' \
+            -o -name '*.install' -o -name '*.theme' -o -name '*.profile' \) 2>/dev/null || true)
+          if [ -z "$FILES" ]; then
+            echo "No PHP files found to lint."; exit 0
+          fi
+          echo "$FILES" | xargs -n1 php -l
+
+      - name: PHPCS (Drupal + DrupalPractice)
+        run: ./vendor/bin/phpcs -q --report=full --report=checkstyle --report-checkstyle=phpcs-report.xml || true
+
+      - name: Annotate PHPCS results
+        if: always()
+        run: cs2pr phpcs-report.xml
+
+      - name: PHPStan
+        run: ./vendor/bin/phpstan analyse --no-progress --error-format=github

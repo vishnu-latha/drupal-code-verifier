@@ -9,8 +9,16 @@ use Drupal\Core\Routing\RouteMatchInterface;
 
 /**
  * Implements hook_help().
+ *
+ * @param string $route_name
+ *   The current route name.
+ * @param \Drupal\Core\Routing\RouteMatchInterface $route_match
+ *   The active route match. Unused, required by hook signature.
+ *
+ * @return string|null
+ *   The help text when viewing this module help page, otherwise NULL.
  */
-function hello_world_help($route_name, RouteMatchInterface $route_match) {
+function hello_world_help(string $route_name, RouteMatchInterface $route_match): ?string {
   if ($route_name === 'help.page.hello_world') {
     return '<p>' . t('Sample Hello World module.') . '</p>';
   }
